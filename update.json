@@ -1,0 +1,6 @@
+{
+  "version": "v2.0.0-dev.3",
+  "versionCode": 200,
+  "zipUrl": "https://github.com/adianherawan/tailscale-remote-access/releases/download/v2.0.0-dev.3/tailscale-remote-access-v2.0.0-dev.3.zip",
+  "changelog": "https://raw.githubusercontent.com/adianherawan/tailscale-remote-access/main/CHANGELOG.md"
+}

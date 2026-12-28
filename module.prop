@@ -1,0 +1,7 @@
+id=tailscale_adb
+name=Tailscale Remote Access
+version=v2.0.0-dev.3
+versionCode=200
+author=adianherawan
+description=Unified Tailscale-only Wireless ADB and SSH Before First Unlock (BFU) using Dropbear.
+updateJson=https://raw.githubusercontent.com/adianherawan/tailscale-remote-access/main/update.json

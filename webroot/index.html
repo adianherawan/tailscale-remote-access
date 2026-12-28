@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101820"><title>Tailscale Remote Access</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#192631;--line:#30414d;--text:#eaf2f6;--muted:#9db0bc;--accent:#55d6b0;--bad:#ff887e;--radius:16px}
+*{box-sizing:border-box}body{margin:0;padding:22px 15px calc(28px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 12% 0%,rgba(85,214,176,.1),transparent 32rem),var(--bg);color:var(--text);font:14px system-ui,sans-serif}.wrap{max-width:620px;margin:auto}.brand{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px}.hero,.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}h1{font-size:25px;margin:0 0 6px}h2{font-size:16px;margin:0 0 10px}p{color:var(--muted);line-height:1.5;margin:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px}.stat{background:#111c24;border:1px solid var(--line);border-radius:12px;padding:11px}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{display:block;font-size:16px;margin-top:4px;overflow-wrap:anywhere}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}.row label{font-weight:650}.row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.pill{display:inline-block;padding:5px 9px;border-radius:20px;border:1px solid var(--line);font-size:11px;color:var(--muted)}.ok{color:var(--accent);border-color:#347d69}.err{color:var(--bad);border-color:#80453f}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{border:1px solid var(--line);border-radius:10px;min-height:40px;padding:8px 13px;background:#223541;color:var(--text);font-weight:700;cursor:pointer}button.primary{background:var(--accent);color:#082019;border:0}button:disabled{opacity:.5}input[type=number]{width:104px;border-radius:9px;padding:8px;background:#101b23;color:var(--text);border:1px solid var(--line);text-align:right}#msg{min-height:18px;color:var(--accent);font-size:12px;margin-top:9px;overflow-wrap:anywhere}.hint{font-size:11px;color:var(--muted);margin-top:10px}
+</style></head>
+<body><main class="wrap">
+<div class="brand">Tailscale Remote Access · v2.0.0-dev.3</div>
+<section class="hero"><h1>Remote access status</h1><p>ADB and BFU SSH are restricted to Tailscale tunnel addresses. SSH starts only after an Ed25519 public key has been installed.</p>
+<div class="grid">
+<div class="stat"><small>ADB</small><strong id="adbState">…</strong></div><div class="stat"><small>ADB Firewall</small><strong id="adbFw">…</strong></div>
+<div class="stat"><small>SSH BFU</small><strong id="sshState">…</strong></div><div class="stat"><small>SSH Firewall</small><strong id="sshFw">…</strong></div>
+<div class="stat"><small>Tailscale IPv4</small><strong id="ts4">—</strong></div><div class="stat"><small>Tailscale IPv6</small><strong id="ts6">—</strong></div>
+<div class="stat"><small>ADB accepted packets</small><strong id="accPkts">0</strong></div>
+<div class="stat"><small>ADB blocked packets</small><strong id="dropPkts">0</strong></div>
+</div>
+<div class="row"><div><label>ADB connection command</label><small id="adbCmd">adb connect —</small></div><button id="copyAdb">Copy</button></div>
+<div class="row"><div><label>SSH connection command</label><small id="sshCmd">ssh -p 8022 root@—</small></div><button id="copySsh">Copy</button></div>
+</section>
+<section class="card"><h2>ADB Guard</h2>
+<div class="row"><div><label>Enable Wireless ADB</label><small>Preserve ADB TCP listener and Tailscale firewall.</small></div><input id="adbEnabled" type="checkbox"></div>
+<div class="row"><div><label>TCP port</label><small>Allowed range 1024–65535.</small></div><input id="adbPort" type="number" min="1024" max="65535" value="5555"></div>
+<div class="row"><div><label>Allow localhost</label><small>Restricted to the loopback interface.</small></div><input id="adbLoop" type="checkbox"></div>
+<div class="actions"><button class="primary" id="adbSave">Save & Apply</button><button id="adbRestart">Restart ADBD</button></div>
+</section>
+<section class="card"><h2>SSH Before First Unlock</h2>
+<div class="row"><div><label>Enable SSH BFU</label><small>Public-key authentication only.</small></div><input id="sshEnabled" type="checkbox"></div>
+<div class="row"><div><label>TCP port</label><small>Default 8022. Bound only to Tailscale IP addresses.</small></div><input id="sshPort" type="number" min="1024" max="65535" value="8022"></div>
+<div class="row"><div><label>Ed25519 key configured</label><small id="keyState">Checking…</small></div><span id="keyPill" class="pill">…</span></div>
+<div class="row"><div><label>Host key generated</label><small>Persistent key in Device Encrypted storage.</small></div><span id="hostPill" class="pill">…</span></div>
+<div class="actions"><button class="primary" id="sshSave">Save & Start</button><button id="sshStop">Stop SSH</button><button id="sshRestart">Restart SSH</button></div>
+<p class="hint">Root SSH is highly privileged. Password login and TCP forwarding are disabled. Add only a client key you control to /data/adb/tailscale_adb/ssh/authorized_keys.</p>
+</section>
+<div class="actions"><button id="refresh">Refresh status</button></div><div id="msg" role="status"></div>
+</main>
+<script>
+(()=>{'use strict';const CTRL='/data/adb/modules/tailscale_adb/control.sh';let seq=0,busy=false;
+const $=id=>document.getElementById(id);function msg(s,err=false){$('msg').textContent=s||'';$('msg').style.color=err?'var(--bad)':'var(--accent)'}
+function exec(command){return new Promise((resolve,reject)=>{if(!window.ksu||typeof window.ksu.exec!=='function')return reject(new Error('Open this page inside the KernelSU-compatible WebUI.'));const cb='__tsra_'+Date.now()+'_'+(++seq);window[cb]=(code,out,e)=>{delete window[cb];Number(code)===0?resolve(out||''):reject(new Error((e||out||('Exit '+code)).trim()))};try{window.ksu.exec(command,'{}',cb)}catch(e){delete window[cb];reject(e)}})}
+function parse(s){const o={};s.split(/\r?\n/).forEach(l=>{const i=l.indexOf('=');if(i>0)o[l.slice(0,i).trim()]=l.slice(i+1).trim()});return o}
+async function refresh(){const s=parse(await exec(CTRL+' status'));$('adbEnabled').checked=s.enabled==='1';$('adbPort').value=s.port||5555;$('adbLoop').checked=s.allow_loopback!=='0';$('adbState').textContent=s.listening==='1'?'Listening :'+(s.port||5555):'Inactive';$('adbFw').textContent=s.firewall_active==='1'?'Active':'Not active';$('adbFw').className=s.firewall_active==='1'?'ok':'';$('ts4').textContent=s.ts_ipv4||'—';$('ts6').textContent=s.ts_ipv6||'—';$('accPkts').textContent=Number(s.accepted_pkts||0).toLocaleString();$('dropPkts').textContent=Number(s.dropped_pkts||0).toLocaleString();$('adbCmd').textContent=s.ts_ipv4?('adb connect '+s.ts_ipv4+':'+(s.port||5555)):'adb connect —';$('sshEnabled').checked=s.ssh_enabled==='1';$('sshPort').value=s.ssh_port||8022;$('sshState').textContent=s.ssh_running==='1'?'Running :'+(s.ssh_port||8022):(s.ssh_ce_unlocked==='1'?'BFU complete · port released':(s.ssh_enabled==='1'?'Waiting / stopped':'Disabled'));$('sshFw').textContent=s.ssh_firewall_active==='1'?'Active':'Not active';$('sshFw').className=s.ssh_firewall_active==='1'?'ok':'';$('keyState').textContent=s.ssh_authorized_keys==='1'?'Ed25519 key present':'No valid Ed25519 key';$('keyPill').textContent=s.ssh_authorized_keys==='1'?'Configured':'Missing';$('keyPill').className='pill '+(s.ssh_authorized_keys==='1'?'ok':'err');$('hostPill').textContent=s.ssh_hostkey==='1'?'Generated':'Pending';$('hostPill').className='pill '+(s.ssh_hostkey==='1'?'ok':'');$('sshCmd').textContent=s.ssh_ts_ipv4?('ssh -p '+(s.ssh_port||8022)+' root@'+s.ssh_ts_ipv4):'ssh -p '+(s.ssh_port||8022)+' root@—'}
+async function task(fn){if(busy)return;busy=true;document.querySelectorAll('button,input').forEach(x=>x.disabled=true);try{await fn()}catch(e){msg(e.message||String(e),true)}finally{busy=false;document.querySelectorAll('button,input').forEach(x=>x.disabled=false)}}
+$('adbSave').onclick=()=>task(async()=>{const p=Number($('adbPort').value);if(!Number.isInteger(p)||p<1024||p>65535)throw Error('ADB port must be 1024–65535');await exec(CTRL+' save '+($('adbEnabled').checked?1:0)+' '+p+' '+($('adbLoop').checked?1:0));await refresh();msg('ADB settings saved.')});
+$('adbRestart').onclick=()=>task(async()=>{await exec(CTRL+' restart-adbd');await refresh();msg('ADBD restarted.')});
+$('sshSave').onclick=()=>task(async()=>{const p=Number($('sshPort').value);if(!Number.isInteger(p)||p<1024||p>65535)throw Error('SSH port must be 1024–65535');if(p===Number($('adbPort').value))throw Error('SSH port must differ from the configured ADB port');if($('sshEnabled').checked){await exec(CTRL+' ssh-save '+p)}else{await exec(CTRL+' ssh-stop')}await refresh();msg('SSH settings applied. Listener waits for Tailscale and an authorized key.')});
+$('sshStop').onclick=()=>task(async()=>{await exec(CTRL+' ssh-stop');await refresh();msg('SSH stopped and disabled.')});
+$('sshRestart').onclick=()=>task(async()=>{await exec(CTRL+' ssh-restart');await refresh();msg('SSH restart requested.')});
+$('refresh').onclick=()=>task(async()=>{await refresh();msg('Status refreshed.')});
+async function copyText(id){const v=$(id).textContent;try{await navigator.clipboard.writeText(v);msg('Command copied.')}catch(e){msg(v,true)}}
+$('copyAdb').onclick=()=>task(()=>copyText('adbCmd'));$('copySsh').onclick=()=>task(()=>copyText('sshCmd'));
+if(window.ksu&&typeof window.ksu.exec==='function')task(refresh);else msg('Preview only — open inside MidoriSU / KernelSU WebUI.',true);
+})();
+</script></body></html>

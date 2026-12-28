@@ -1,0 +1,3 @@
+dist/
+bin/arm64-v8a/dropbear
+bin/arm64-v8a/dropbearkey

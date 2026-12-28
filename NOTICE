@@ -1,0 +1,19 @@
+Tailscale Remote Access includes code derived from Tailscale ADB Guard v1.3.0.
+The original project is maintained by maventra-dev:
+https://github.com/maventra-dev/tailscale-adb
+
+The original MIT copyright and permission notice are retained in LICENSE.
+The combined module's BFU SSH supervisor, integration logic, documentation,
+WebUI extensions, and build workflow are new project components maintained
+under the repository's project history.
+
+Dropbear and bundled third-party notices are retained in LICENSE.dropbear,
+LICENSE.libtomcrypt, and LICENSE.libtommath.
+
+Android-specific Dropbear patch
+-------------------------------
+The pinned Dropbear source is modified at build time by
+patches/dropbear-android-data-adb-authorized-keys.patch. The patch changes
+only the authorized_keys parent-directory permission walk: it validates
+/data/adb and its protected descendants, then stops before Android's shared
+/data parent. See the patch file and LICENSE.dropbear for upstream notices.
