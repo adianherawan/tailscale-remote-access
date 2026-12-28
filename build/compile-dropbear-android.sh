@@ -38,6 +38,17 @@ export RANLIB="$TOOLCHAIN/llvm-ranlib"
 export STRIP="$TOOLCHAIN/llvm-strip"
 export CFLAGS="-O2 -fPIE"
 export LDFLAGS="-pie -Wl,-z,relro,-z,now"
+
+# Runtime -s disables password authentication for this daemon instance, but
+# Dropbear also needs password authentication compiled out on Android because
+# the NDK target does not provide crypt(). localoptions.h is included by
+# src/options.h and overrides the upstream defaults at compile time.
+cat > localoptions.h <<'EOF'
+#define DROPBEAR_SVR_PASSWORD_AUTH 0
+#define DROPBEAR_SVR_PAM_AUTH 0
+#define DROPBEAR_SVR_PUBKEY_AUTH 1
+EOF
+
 ./configure --host=aarch64-linux-android --disable-zlib
 make clean >/dev/null 2>&1 || true
 make -j2 PROGRAMS="dropbear dropbearkey"
